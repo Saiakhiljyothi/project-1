@@ -1,0 +1,103 @@
+import java.util.ArrayList;
+import java.util.List;
+
+class BankAccount {
+    private int balance = 0;
+    private final List<String> transactions = new ArrayList<>();
+
+    public synchronized void deposit(int amount) {
+        balance += amount;
+        String record = "Deposited: " + amount + ", New Balance: " + balance;
+        transactions.add(record);
+        System.out.println(record);
+    }
+
+    public synchronized void withdraw(int amount) {
+        if (balance >= amount) {
+            balance -= amount;
+            String record = "Withdrew: " + amount + ", New Balance: " + balance;
+            transactions.add(record);
+            System.out.println(record);
+        } else {
+            String record = "Failed Withdrawal: " + amount + ", Insufficient balance: " + balance;
+            transactions.add(record);
+            System.out.println(record);
+        }
+    }
+
+    public synchronized List<String> getTransactions() {
+        return new ArrayList<>(transactions);
+    }
+}
+
+class TransactionThread extends Thread {
+    private final BankAccount account;
+
+    public TransactionThread(BankAccount account) {
+        this.account = account;
+    }
+
+    @Override
+    public void run() {
+        try {
+            account.deposit(100);
+            Thread.sleep(500);
+
+            account.withdraw(50);
+            Thread.sleep(500);
+
+            account.deposit(200);
+            Thread.sleep(500);
+
+            account.withdraw(150);
+            Thread.sleep(500);
+
+            account.withdraw(500); // This should fail due to insufficient funds
+            Thread.sleep(500);
+
+            System.out.println("TransactionThread finished.");
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+    }
+}
+
+class LoggerDaemonThread extends Thread {
+    private final BankAccount account;
+
+    public LoggerDaemonThread(BankAccount account) {
+        this.account = account;
+        setDaemon(true); // Important: this thread is a daemon thread
+    }
+
+    @Override
+    public void run() {
+        while (true) {
+            try {
+                List<String> logs = account.getTransactions();
+                System.out.println("LoggerDaemonThread: Logging transactions... Total logs: " + logs.size());
+                if (!logs.isEmpty()) {
+                    System.out.println("Last log: " + logs.get(logs.size() - 1));
+                }
+                Thread.sleep(1000);
+            } catch (InterruptedException e) {
+                e.printStackTrace();
+            }
+        }
+    }
+}
+
+public class BankingSystemDemo {
+    public static void main(String[] args) throws InterruptedException {
+        BankAccount account = new BankAccount();
+
+        TransactionThread transactionThread = new TransactionThread(account);
+        LoggerDaemonThread loggerThread = new LoggerDaemonThread(account);
+
+        loggerThread.start();
+        transactionThread.start();
+
+        transactionThread.join(); // Wait for transactions to complete
+        System.out.println("Main thread finished. Daemon logger thread will stop automatically.");
+    }
+}
